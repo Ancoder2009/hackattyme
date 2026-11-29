@@ -8,4 +8,65 @@ BANNER="
 ██║  ██║██║  ██║╚██████╗██║  ██╗██║  ██║   ██║      ██║      ██║   ██║ ╚═╝ ██║███████╗
 ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝      ╚═╝      ╚═╝   ╚═╝     ╚═╝╚══════╝"
 
-echo "$BANNER"
+declare COLS ROWS
+
+ClearScreen() {
+    tput clear
+}
+
+MoveCursor() { # x, y
+    tput cup "$1" "$2"
+}
+
+HideCursor() {
+    tput civis
+}
+
+ShowCursor() {
+    tput cnorm
+}
+
+CaptureTerm() {
+    tput smcup
+}
+
+ReleaseTerm() {
+    tput rmcup
+}
+
+StyleReset() {
+    tput sgr0
+}
+
+GET_SIZE() {
+    COLS="$(tput cols)"
+    ROWS="$(tput lines)"
+}
+
+cleanup() {
+    ReleaseTerm
+    ShowCursor
+    StyleReset
+}
+
+setup() {
+    GET_SIZE
+    trap 'GET_SIZE' SIGWINCH
+    trap 'cleanup' EXIT
+
+    CaptureTerm
+    HideCursor
+}
+
+main() {
+    setup
+    MoveCursor 1 1
+
+    printf "%s" "$BANNER"
+    
+    while :; do
+        sleep 1
+    done
+}
+
+main "$@"
