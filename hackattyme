@@ -39,20 +39,88 @@ StyleReset() {
     tput sgr0
 }
 
+ChangeForeground() { # color
+    tput setaf "$1"
+}
+
+ChangeBackground() { # color
+    tput setab "$1"
+}
+
 drawBanner() {
     declare banner_lines
     IFS=$'\n' banner_lines=($BANNER)
 
+    local gradient=(202 208 214 220 227 220)
+
     for i in $(seq 0 $((${#banner_lines[@]} - 1)));
-    do :
-        MoveCursor "$(((COLS / 2) - (${#banner_lines[0]} / 2) - 5 ))" "$i"
+    do
+        MoveCursor "$(((COLS / 2) - (${#banner_lines[0]} / 2) ))" "$(($i + 2))"
+        ChangeForeground ${gradient[i]}
         printf "%s" "${banner_lines[i]}"
+        StyleReset
     done
 }
 
+drawBorder() { # x, y, w, h
+    # ┏━━━┓
+    # ┃     ┃
+    # ┗━━━┛
+    local x=$1
+    local y=$2
+    local w=$3
+    local h=$4
+    local xf="$((x+w))"
+    local yf="$((y+h))"
+
+    # Draw Top
+    MoveCursor $x $y
+    for i in $(seq 1 $w);
+    do
+        printf "%s" "━"
+    done
+
+    # Draw Bottom
+    MoveCursor $x $yf
+    for i in $(seq 1 $w);
+    do
+        printf "%s" "━"
+    done
+
+    # Draw Left
+    for i in $(seq 0 $(($h - 1)));
+    do
+        MoveCursor $x $((y+i))
+        printf "%s" "┃"
+    done
+
+    # Draw Right
+    for i in $(seq 0 $(($h - 1)));
+    do
+        MoveCursor $xf $((y+i))
+        printf "%s" "┃"
+    done
+
+    # Draw corners
+    MoveCursor $x $y
+    printf "%s" "┏"
+    MoveCursor $xf $y
+    printf "%s" "┓"
+    MoveCursor $x $yf
+    printf "%s" "┗"
+    MoveCursor $xf $yf
+    printf "%s" "┛"
+
+}
+
 render() {
-    MoveCursor 1 1
-    # drawBanner
+    ClearScreen
+
+    drawBanner
+
+    ChangeForeground 202
+    drawBorder 0 0 $COLS $ROWS
+    StyleReset
 }
 
 GET_SIZE() {
