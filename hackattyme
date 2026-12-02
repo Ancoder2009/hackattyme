@@ -29,6 +29,7 @@ ShowCursor() {
 
 CaptureTerm() {
     tput smcup
+    stty -echo
 }
 
 ReleaseTerm() {
@@ -55,7 +56,7 @@ drawBanner() {
 
     for i in $(seq 0 $((${#banner_lines[@]} - 1)));
     do
-        MoveCursor "$(((COLS / 2) - (${#banner_lines[0]} / 2) ))" "$(($i + 2))"
+        MoveCursor "$(((COLS / 2) - (${#banner_lines[0]} / 2) - 1))" "$(($i + 2))"
         ChangeForeground ${gradient[i]}
         printf "%s" "${banner_lines[i]}"
         StyleReset
@@ -110,7 +111,34 @@ drawBorder() { # x, y, w, h
     printf "%s" "┗"
     MoveCursor $xf $yf
     printf "%s" "┛"
+}
 
+drawSection() { # x, y, w, h, title
+    local x=$1
+    local y=$2
+    local w=$3
+    local h=$4
+    local title=$5
+
+    MoveCursor $((x+(w/2) - (${#title}/2))) $((y+1))
+    tput bold
+    printf "%s" "$title"
+    StyleReset
+
+    ChangeForeground 202
+    drawBorder $x $y $w $h
+    StyleReset
+}
+
+drawSectionText() { # x. y, w, i, text
+    local x=$1
+    local y=$2
+    local w=$3
+    local i=$4
+    local text=$5
+
+    MoveCursor $((x+(w/2) - (${#text}/2))) $((y+i+1))
+    printf "%s" "$text"
 }
 
 render() {
@@ -118,6 +146,21 @@ render() {
 
     drawBanner
 
+    local x=$(((COLS/2)-47))
+
+    drawSection $x 9 20 3 "Total Time"
+    drawSectionText $x 9 20 1 "$(echo $STATS | jq -r ".data.human_readable_total")"
+    
+    drawSection $((x+22)) 9 20 3 "Daily Average"
+    drawSectionText $((x+22)) 9 20 1 "$(echo $STATS | jq -r ".data.human_readable_daily_average")"
+    
+    drawSection $((x+44)) 9 24 3 "Most Used Language"
+    drawSectionText $((x+44)) 9 24 1 "$(echo $STATS | jq -r ".data.languages.[0].name")"
+
+    drawSection $((x+70)) 9 20 3 "Streak 🔥"
+    drawSectionText $((x+70)) 9 20 1 "$(echo $STATS | jq -r ".data.streak") days!"
+    
+    # Draw tui border
     ChangeForeground 202
     drawBorder 0 0 $COLS $ROWS
     StyleReset
