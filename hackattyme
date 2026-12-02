@@ -1,12 +1,13 @@
 #!/bin/bash
 
-BANNER="
-██╗  ██╗ █████╗  ██████╗██╗  ██╗ █████╗ ████████╗████████╗██╗   ██╗███╗   ███╗███████╗
+BANNER="██╗  ██╗ █████╗  ██████╗██╗  ██╗ █████╗ ████████╗████████╗██╗   ██╗███╗   ███╗███████╗
 ██║  ██║██╔══██╗██╔════╝██║ ██╔╝██╔══██╗╚══██╔══╝╚══██╔══╝╚██╗ ██╔╝████╗ ████║██╔════╝
 ███████║███████║██║     █████╔╝ ███████║   ██║      ██║    ╚████╔╝ ██╔████╔██║█████╗  
 ██╔══██║██╔══██║██║     ██╔═██╗ ██╔══██║   ██║      ██║     ╚██╔╝  ██║╚██╔╝██║██╔══╝  
 ██║  ██║██║  ██║╚██████╗██║  ██╗██║  ██║   ██║      ██║      ██║   ██║ ╚═╝ ██║███████╗
 ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝      ╚═╝      ╚═╝   ╚═╝     ╚═╝╚══════╝"
+
+declare USERNAME STATS USERNAME_VALID
 
 declare COLS ROWS
 
@@ -15,7 +16,7 @@ ClearScreen() {
 }
 
 MoveCursor() { # x, y
-    tput cup "$1" "$2"
+    tput cup "$2" "$1"
 }
 
 HideCursor() {
@@ -38,32 +39,67 @@ StyleReset() {
     tput sgr0
 }
 
+drawBanner() {
+    declare banner_lines
+    IFS=$'\n' banner_lines=($BANNER)
+
+    for i in $(seq 0 $((${#banner_lines[@]} - 1)));
+    do :
+        MoveCursor "$(((COLS / 2) - (${#banner_lines[0]} / 2) - 5 ))" "$i"
+        printf "%s" "${banner_lines[i]}"
+    done
+}
+
+render() {
+    MoveCursor 1 1
+    # drawBanner
+}
+
 GET_SIZE() {
     COLS="$(tput cols)"
     ROWS="$(tput lines)"
+    
+    render
 }
 
 cleanup() {
+    trap - SIGWINCH EXIT
     ReleaseTerm
     ShowCursor
     StyleReset
 }
 
 setup() {
-    GET_SIZE
     trap 'GET_SIZE' SIGWINCH
     trap 'cleanup' EXIT
 
     CaptureTerm
     HideCursor
+    GET_SIZE
+}
+
+fetchStats() {
+    STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/stats")"
+    if [[ "$(echo "$STATS" | jq ".error")" = "null" ]] then
+        USERNAME_VALID="1"
+    else
+        USERNAME_VALID="0"
+    fi
 }
 
 main() {
-    setup
-    MoveCursor 1 1
-
-    printf "%s" "$BANNER"
+    USERNAME=$1
     
+    fetchStats
+
+    if [[ $USERNAME_VALID -eq 0 ]] then
+        echo  "Error: Username does not exist or set to private!"
+        exit 1
+    fi
+
+
+    setup
+
     while :; do
         sleep 1
     done
