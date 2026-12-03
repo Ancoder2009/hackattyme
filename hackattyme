@@ -7,7 +7,7 @@ BANNER="██╗  ██╗ █████╗  ██████╗██╗ 
 ██║  ██║██║  ██║╚██████╗██║  ██╗██║  ██║   ██║      ██║      ██║   ██║ ╚═╝ ██║███████╗
 ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝      ╚═╝      ╚═╝   ╚═╝     ╚═╝╚══════╝"
 
-declare USERNAME STATS USERNAME_VALID
+declare USERNAME PROJECT STATS STATS_VALID
 
 declare COLS ROWS
 
@@ -67,9 +67,9 @@ drawBanner() { # y
 }
 
 drawBorder() { # x, y, w, h
-    # ┏━━━┓
-    # ┃   ┃
-    # ┗━━━┛
+    # ┏━┓
+    # ┃ ┃
+    # ┗━┛
     local x=$1
     local y=$2
     local w=$3
@@ -145,7 +145,7 @@ drawSectionText() { # x. y, w, i, text
     printf "%s" "$text"
 }
 
-render() {
+render_user_stats() {
     ClearScreen
 
     local x=$(((COLS/2)-47))
@@ -197,6 +197,68 @@ render() {
     StyleReset
 }
 
+ConvertSeconds() {
+    h=$(($1/3600))
+    m=$((($1%3600)/60))
+    s=$(($1%60))
+    printf "%02dh %02dm %02ds" $h $m $s
+}
+
+
+render_project_stats() {
+    ClearScreen
+
+    local x=$(((COLS/2)-47))
+    local y=$(((ROWS/2)-14))
+
+    drawBanner $((y+2))
+
+    # Top Stats
+    drawSection $x $((y+9)) 20 3 "Total Time"
+    drawSectionText $x $((y+9)) 20 1 "$(ConvertSeconds "$(echo $STATS | jq -r ".total_seconds")")"
+    
+    drawSection $((x+22)) $((y+9)) 68 3 "Repository URL"
+    drawSectionText $((x+22)) $((y+9)) 68 1 "$(echo $STATS | jq -r '.repo_url // "N/A"')"
+    
+    # Middle Stats
+    drawSection $x $((y+13)) 28 10 "Top Projects"
+    local projects="$(echo $STATS | jq -r ".data.projects")"
+    for i in $(seq 0 7);
+    do
+        if [[ "$(echo "$projects" | jq -r ".[$i]")" = "null" ]]; then continue; fi
+        drawSectionText $x $((y+13)) 30 $((i+1)) "$(tput bold)$(echo "$projects" | jq -r ".[$i].name")$(StyleReset) $(echo "$projects" | jq -r ".[$i].text")"
+    done
+
+    drawSection $((x+31)) $((y+13)) 28 10 "Languages"
+    local languages="$(echo $STATS | jq -r ".languages")"
+    for i in $(seq 0 6);
+    do
+        if [[ "$(echo "$languages" | jq -r ".[$i]")" = "null" ]]; then continue; fi
+        drawSectionText $((x+31)) $((y+13)) 30 $((i+2)) "$(tput bold)$(echo "$languages" | jq -r ".[$i]")$(StyleReset)"
+    done
+
+    drawSection $((x+62)) $((y+13)) 28 10 "Top Editors"
+    drawSectionText $((x+62)) $((y+13)) 28 4 "N/A"
+
+    ChangeForeground 220
+    tput bold
+    drawSection $x $((y+24)) 90 2 "$(printf "Viewing project stats for: %s's %s! Press enter to refresh!" "$USERNAME" "$PROJECT")"
+
+    # Draw tui border
+    ChangeForeground 202
+    # drawBorder 0 0 $COLS $ROWS
+    drawBorder $((x-5)) $((y)) 100 28
+    StyleReset
+}
+
+render() {
+    if [[ $PROJECT = "" ]]; then
+        render_user_stats
+    else
+        render_project_stats
+    fi
+}
+
 GET_SIZE() {
     COLS="$(tput cols)"
     ROWS="$(tput lines)"
@@ -221,25 +283,30 @@ setup() {
 }
 
 fetchStats() {
-    STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/stats?features=languages%2Cprojects")"
-    if [[ "$(echo "$STATS" | jq ".error")" = "null" ]] then
-        USERNAME_VALID="1"
+    if [[ $PROJECT = "" ]]; then
+        STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/stats?features=languages%2Cprojects")"
     else
-        USERNAME_VALID="0"
+        STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/project/$PROJECT")"
+    fi
+    if [[ "$(echo "$STATS" | jq ".error")" = "null" ]] then
+        STATS_VALID=1
+    else
+        STATS_VALID=0
     fi
 }
 
 load() {
     fetchStats
 
-    if [[ $USERNAME_VALID -eq 0 ]] then
-        echo  "Error: Username does not exist or set to private!"
+    if [[ $STATS_VALID -eq 0 ]] then
+        echo  "Error: Username or project does not exist or set to private!"
         exit 1
     fi
 }
 
 main() {
     USERNAME=$1
+    PROJECT=$2
     load
     setup
 
