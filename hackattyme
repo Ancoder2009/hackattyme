@@ -34,6 +34,7 @@ CaptureTerm() {
 
 ReleaseTerm() {
     tput rmcup
+    stty echo
 }
 
 StyleReset() {
@@ -48,7 +49,9 @@ ChangeBackground() { # color
     tput setab "$1"
 }
 
-drawBanner() {
+drawBanner() { # y
+    local y_offset=$1
+
     declare banner_lines
     IFS=$'\n' banner_lines=($BANNER)
 
@@ -56,7 +59,7 @@ drawBanner() {
 
     for i in $(seq 0 $((${#banner_lines[@]} - 1)));
     do
-        MoveCursor "$(((COLS / 2) - (${#banner_lines[0]} / 2) - 1))" "$(($i + 2))"
+        MoveCursor $(((COLS / 2) - (${#banner_lines[0]} / 2) - 1)) $((i+y_offset))
         ChangeForeground ${gradient[i]}
         printf "%s" "${banner_lines[i]}"
         StyleReset
@@ -65,7 +68,7 @@ drawBanner() {
 
 drawBorder() { # x, y, w, h
     # ┏━━━┓
-    # ┃     ┃
+    # ┃   ┃
     # ┗━━━┛
     local x=$1
     local y=$2
@@ -137,32 +140,60 @@ drawSectionText() { # x. y, w, i, text
     local i=$4
     local text=$5
 
-    MoveCursor $((x+(w/2) - (${#text}/2))) $((y+i+1))
+    local actual_text=$(echo -e $text | sed "s/$(echo -e "\e")[^m]*m//g")
+    MoveCursor $((x+(w/2) - (${#actual_text}/2))) $((y+i+1))
     printf "%s" "$text"
 }
 
 render() {
     ClearScreen
 
-    drawBanner
-
     local x=$(((COLS/2)-47))
+    local y=$(((ROWS/2)-14))
 
-    drawSection $x 9 20 3 "Total Time"
-    drawSectionText $x 9 20 1 "$(echo $STATS | jq -r ".data.human_readable_total")"
-    
-    drawSection $((x+22)) 9 20 3 "Daily Average"
-    drawSectionText $((x+22)) 9 20 1 "$(echo $STATS | jq -r ".data.human_readable_daily_average")"
-    
-    drawSection $((x+44)) 9 24 3 "Most Used Language"
-    drawSectionText $((x+44)) 9 24 1 "$(echo $STATS | jq -r ".data.languages.[0].name")"
+    drawBanner $((y+2))
 
-    drawSection $((x+70)) 9 20 3 "Streak 🔥"
-    drawSectionText $((x+70)) 9 20 1 "$(echo $STATS | jq -r ".data.streak") days!"
+    # Top Stats
+    drawSection $x $((y+9)) 20 3 "Total Time"
+    drawSectionText $x $((y+9)) 20 1 "$(echo $STATS | jq -r ".data.human_readable_total")"
     
+    drawSection $((x+22)) $((y+9)) 20 3 "Daily Average"
+    drawSectionText $((x+22)) $((y+9)) 20 1 "$(echo $STATS | jq -r ".data.human_readable_daily_average")"
+    
+    drawSection $((x+44)) $((y+9)) 24 3 "Most Used Language"
+    drawSectionText $((x+44)) $((y+9)) 24 1 "$(echo $STATS | jq -r ".data.languages.[0].name")"
+
+    drawSection $((x+70)) $((y+9)) 20 3 "Streak 🔥"
+    drawSectionText $((x+70)) $((y+9)) 20 1 "$(echo $STATS | jq -r ".data.streak") days!"
+    
+    # Middle Stats
+    drawSection $x $((y+13)) 28 10 "Top Projects"
+    local projects="$(echo $STATS | jq -r ".data.projects")"
+    for i in $(seq 0 7);
+    do
+        if [[ "$(echo "$projects" | jq -r ".[$i]")" = "null" ]]; then continue; fi
+        drawSectionText $x $((y+13)) 30 $((i+1)) "$(tput bold)$(echo "$projects" | jq -r ".[$i].name")$(StyleReset) $(echo "$projects" | jq -r ".[$i].text")"
+    done
+
+    drawSection $((x+31)) $((y+13)) 28 10 "Top Languages"
+    local languages="$(echo $STATS | jq -r ".data.languages")"
+    for i in $(seq 0 7);
+    do
+        if [[ "$(echo "$languages" | jq -r ".[$i]")" = "null" ]]; then continue; fi
+        drawSectionText $((x+31)) $((y+13)) 30 $((i+1)) "$(tput bold)$(echo "$languages" | jq -r ".[$i].name")$(StyleReset) $(echo "$languages" | jq -r ".[$i].text")"
+    done
+
+    drawSection $((x+62)) $((y+13)) 28 10 "Top Editors"
+    drawSectionText $((x+62)) $((y+13)) 28 4 "N/A"
+
+    ChangeForeground 220
+    tput bold
+    drawSection $x $((y+24)) 90 2 "$(printf "Viewing stats for: user! Press enter to refresh!" "$USERNAME")"
+
     # Draw tui border
     ChangeForeground 202
-    drawBorder 0 0 $COLS $ROWS
+    # drawBorder 0 0 $COLS $ROWS
+    drawBorder $((x-5)) $((y)) 100 28
     StyleReset
 }
 
@@ -190,7 +221,7 @@ setup() {
 }
 
 fetchStats() {
-    STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/stats")"
+    STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/stats?features=languages%2Cprojects")"
     if [[ "$(echo "$STATS" | jq ".error")" = "null" ]] then
         USERNAME_VALID="1"
     else
@@ -198,21 +229,28 @@ fetchStats() {
     fi
 }
 
-main() {
-    USERNAME=$1
-    
+load() {
     fetchStats
 
     if [[ $USERNAME_VALID -eq 0 ]] then
         echo  "Error: Username does not exist or set to private!"
         exit 1
     fi
+}
 
-
+main() {
+    USERNAME=$1
+    load
     setup
 
     while :; do
-        sleep 1
+        IFS= read -rsn1 char
+        case "$char" in
+            "")
+                load
+                render
+            ;;
+        esac
     done
 }
 
