@@ -14,3 +14,4 @@ $ bash <(curl -fsSL https://raw.githubusercontent.com/Ancoder2009/hackattyme/ref
 ```
 
 Username must exist and hackatime profile set public.
+Terminal must be fullscreened or the script will have errors.
