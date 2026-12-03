@@ -188,7 +188,7 @@ render() {
 
     ChangeForeground 220
     tput bold
-    drawSection $x $((y+24)) 90 2 "$(printf "Viewing stats for: user! Press enter to refresh!" "$USERNAME")"
+    drawSection $x $((y+24)) 90 2 "$(printf "Viewing stats for: %s! Press enter to refresh!" "$USERNAME")"
 
     # Draw tui border
     ChangeForeground 202
