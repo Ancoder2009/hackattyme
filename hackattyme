@@ -7,7 +7,7 @@ BANNER="██╗  ██╗ █████╗  ██████╗██╗ 
 ██║  ██║██║  ██║╚██████╗██║  ██╗██║  ██║   ██║      ██║      ██║   ██║ ╚═╝ ██║███████╗
 ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝      ╚═╝      ╚═╝   ╚═╝     ╚═╝╚══════╝"
 
-declare USERNAME PROJECT STATS STATS_VALID
+declare USERNAME PROJECT STATS STATS2 STATS_VALID
 
 declare COLS ROWS
 
@@ -158,17 +158,17 @@ render_user_stats() {
     drawSectionText $x $((y+9)) 20 1 "$(echo $STATS | jq -r ".data.human_readable_total")"
     
     drawSection $((x+22)) $((y+9)) 20 3 "Daily Average"
-    drawSectionText $((x+22)) $((y+9)) 20 1 "$(echo $STATS | jq -r ".data.human_readable_daily_average")"
+    drawSectionText $((x+22)) $((y+9)) 20 1 "$(echo "$STATS" | jq -r ".data.human_readable_daily_average")"
     
     drawSection $((x+44)) $((y+9)) 24 3 "Most Used Language"
-    drawSectionText $((x+44)) $((y+9)) 24 1 "$(echo $STATS | jq -r ".data.languages.[0].name")"
+    drawSectionText $((x+44)) $((y+9)) 24 1 "$(echo "$STATS" | jq -r ".data.languages.[0].name")"
 
     drawSection $((x+70)) $((y+9)) 20 3 "Streak 🔥"
-    drawSectionText $((x+70)) $((y+9)) 20 1 "$(echo $STATS | jq -r ".data.streak") days!"
+    drawSectionText $((x+70)) $((y+9)) 20 1 "$(echo "$STATS" | jq -r ".data.streak") days!"
     
     # Middle Stats
     drawSection $x $((y+13)) 28 10 "Top Projects"
-    local projects="$(echo $STATS | jq -r ".data.projects")"
+    local projects="$(echo "$STATS" | jq -r ".data.projects")"
     for i in $(seq 0 7);
     do
         if [[ "$(echo "$projects" | jq -r ".[$i]")" = "null" ]]; then continue; fi
@@ -176,7 +176,7 @@ render_user_stats() {
     done
 
     drawSection $((x+31)) $((y+13)) 28 10 "Top Languages"
-    local languages="$(echo $STATS | jq -r ".data.languages")"
+    local languages="$(echo "$STATS" | jq -r ".data.languages")"
     for i in $(seq 0 7);
     do
         if [[ "$(echo "$languages" | jq -r ".[$i]")" = "null" ]]; then continue; fi
@@ -215,14 +215,14 @@ render_project_stats() {
 
     # Top Stats
     drawSection $x $((y+9)) 20 3 "Total Time"
-    drawSectionText $x $((y+9)) 20 1 "$(ConvertSeconds "$(echo $STATS | jq -r ".total_seconds")")"
+    drawSectionText $x $((y+9)) 20 1 "$(ConvertSeconds "$(echo "$STATS" | jq -r ".total_seconds")")"
     
     drawSection $((x+22)) $((y+9)) 68 3 "Repository URL"
-    drawSectionText $((x+22)) $((y+9)) 68 1 "$(echo $STATS | jq -r '.repo_url // "N/A"')"
+    drawSectionText $((x+22)) $((y+9)) 68 1 "$(echo "$STATS" | jq -r '.repo_url // "N/A"')"
     
     # Middle Stats
     drawSection $x $((y+13)) 28 10 "Top Projects"
-    local projects="$(echo $STATS | jq -r ".data.projects")"
+    local projects="$(echo "$STATS" | jq -r ".data.projects")"
     for i in $(seq 0 7);
     do
         if [[ "$(echo "$projects" | jq -r ".[$i]")" = "null" ]]; then continue; fi
@@ -230,7 +230,7 @@ render_project_stats() {
     done
 
     drawSection $((x+31)) $((y+13)) 28 10 "Languages"
-    local languages="$(echo $STATS | jq -r ".languages")"
+    local languages="$(echo "$STATS" | jq -r ".languages")"
     for i in $(seq 0 6);
     do
         if [[ "$(echo "$languages" | jq -r ".[$i]")" = "null" ]]; then continue; fi
@@ -251,11 +251,49 @@ render_project_stats() {
     StyleReset
 }
 
+render_leaderboard() {
+    ClearScreen
+
+    local x=$(((COLS/2)-47))
+    local y=$(((ROWS/2)-14))
+
+    drawBanner $((y+2))
+
+    # Leaderboard Stats
+    drawSection $x $((y+9)) 44 14 "Weekly leaderboard"
+    local entries_weekly="$(echo "$STATS" | jq -r ".entries")"
+    for i in $(seq 0 10);
+    do
+        if [[ "$(echo "$entries_weekly" | jq -r ".[$i]")" = "null" ]]; then continue; fi
+        drawSectionText $x $((y+9)) 44 $((i+2)) "$(tput bold)$(echo "$entries_weekly" | jq -r ".[$i].rank"). $(StyleReset)$(echo "$entries_weekly" | jq -r ".[$i].user.username"): $(ConvertSeconds "$(echo "$entries_weekly" | jq -r ".[$i].total_seconds")")"
+    done
+
+    drawSection $((x+46)) $((y+9)) 44 14 "Daily leaderboard"
+    local entries_daily="$(echo "$STATS2" | jq -r ".entries")"
+    for i in $(seq 0 10);
+    do
+        if [[ "$(echo "$entries_daily" | jq -r ".[$i]")" = "null" ]]; then continue; fi
+        drawSectionText $((x+46)) $((y+9)) 44 $((i+2)) "$(tput bold)$(echo "$entries_daily" | jq -r ".[$i].rank"). $(StyleReset)$(echo "$entries_daily" | jq -r ".[$i].user.username"): $(ConvertSeconds "$(echo "$entries_daily" | jq -r ".[$i].total_seconds")")"
+    done
+
+    ChangeForeground 220
+    tput bold
+    drawSection $x $((y+24)) 90 2 "$(printf "Viewing leaderboards!")"
+
+    # Draw tui border
+    ChangeForeground 202
+    # drawBorder 0 0 $COLS $ROWS
+    drawBorder $((x-5)) $((y)) 100 28
+    StyleReset
+}
+
 render() {
-    if [[ $PROJECT = "" ]]; then
+    if [[ $PROJECT != "" ]]; then
+        render_project_stats
+    elif [[ $USERNAME != "" ]]; then
         render_user_stats
     else
-        render_project_stats
+        render_leaderboard
     fi
 }
 
@@ -283,23 +321,32 @@ setup() {
 }
 
 fetchStats() {
-    if [[ $PROJECT = "" ]]; then
+    if [[ $PROJECT != "" ]]; then
+        STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/project/$PROJECT")"
+    elif [[ $USERNAME != "" ]] then
         STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/stats?features=languages%2Cprojects")"
     else
-        STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/project/$PROJECT")"
+        STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/leaderboard/weekly")"
+        STATS2="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/leaderboard/daily")"
     fi
-    if [[ "$(echo "$STATS" | jq ".error")" = "null" ]] then
-        STATS_VALID=1
-    else
+    if [[ "$(echo "$STATS" | jq ".error")" != "null" ]] then
         STATS_VALID=0
+        return
     fi
+    if [[ $STATS2 != "" ]] then
+        if [[ "$(echo "$STATS2" | jq ".error")" != "null" ]] then
+            STATS_VALID=0
+            return
+        fi
+    fi
+    STATS_VALID=1
 }
 
 load() {
     fetchStats
 
     if [[ $STATS_VALID -eq 0 ]] then
-        echo  "Error: Username or project does not exist or set to private!"
+        echo  "Error: Username, project, or leaderboard does not exist or set to private!"
         exit 1
     fi
 }
