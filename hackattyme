@@ -221,24 +221,13 @@ render_project_stats() {
     drawSectionText $((x+22)) $((y+9)) 68 1 "$(echo "$STATS" | jq -r '.repo_url // "N/A"')"
     
     # Middle Stats
-    drawSection $x $((y+13)) 28 10 "Top Projects"
-    local projects="$(echo "$STATS" | jq -r ".data.projects")"
-    for i in $(seq 0 7);
-    do
-        if [[ "$(echo "$projects" | jq -r ".[$i]")" = "null" ]]; then continue; fi
-        drawSectionText $x $((y+13)) 30 $((i+1)) "$(tput bold)$(echo "$projects" | jq -r ".[$i].name")$(StyleReset) $(echo "$projects" | jq -r ".[$i].text")"
-    done
-
-    drawSection $((x+31)) $((y+13)) 28 10 "Languages"
+    drawSection $x $((y+13)) 90 10 "Languages"
     local languages="$(echo "$STATS" | jq -r ".languages")"
     for i in $(seq 0 6);
     do
         if [[ "$(echo "$languages" | jq -r ".[$i]")" = "null" ]]; then continue; fi
-        drawSectionText $((x+31)) $((y+13)) 30 $((i+2)) "$(tput bold)$(echo "$languages" | jq -r ".[$i]")$(StyleReset)"
+        drawSectionText $x $((y+13)) 90 $((i+2)) "$(tput bold)$(echo "$languages" | jq -r ".[$i]")$(StyleReset)"
     done
-
-    drawSection $((x+62)) $((y+13)) 28 10 "Top Editors"
-    drawSectionText $((x+62)) $((y+13)) 28 4 "N/A"
 
     ChangeForeground 220
     tput bold
