@@ -7,6 +7,24 @@ BANNER="██╗  ██╗ █████╗  ██████╗██╗ 
 ██║  ██║██║  ██║╚██████╗██║  ██╗██║  ██║   ██║      ██║      ██║   ██║ ╚═╝ ██║███████╗
 ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝      ╚═╝      ╚═╝   ╚═╝     ╚═╝╚══════╝"
 
+# Theme: [Primary] [Secondary] [Gradient Banner 1-6]
+DEFAULT_THEME="202 220 202 208 214 220 227 220"
+
+declare PRIMARY SECONDARY BANNER_GRADIENT
+
+LOAD_THEME() {
+    local theme=$1
+    read -r -a colors <<< "$theme"
+    PRIMARY="${colors[0]}"
+    SECONDARY="${colors[1]}"
+    BANNER_GRADIENT=("${colors[@]:2:7}")
+}
+
+FIND_THEME() {
+    theme="$(cat ~/.hackattyme_theme 2>/dev/null)"
+    if [[ $? -eq 0 ]]; then echo "$theme"; else echo "$DEFAULT_THEME"; fi
+}
+
 declare USERNAME PROJECT STATS STATS2 STATS_VALID
 
 declare COLS ROWS
@@ -55,12 +73,10 @@ drawBanner() { # y
     declare banner_lines
     IFS=$'\n' banner_lines=($BANNER)
 
-    local gradient=(202 208 214 220 227 220)
-
     for i in $(seq 0 $((${#banner_lines[@]} - 1)));
     do
         MoveCursor $(((COLS / 2) - (${#banner_lines[0]} / 2) - 1)) $((i+y_offset))
-        ChangeForeground ${gradient[i]}
+        ChangeForeground ${BANNER_GRADIENT[i]}
         printf "%s" "${banner_lines[i]}"
         StyleReset
     done
@@ -92,14 +108,14 @@ drawBorder() { # x, y, w, h
     done
 
     # Draw Left
-    for i in $(seq 0 $(($h - 1)));
+    for i in $(seq 1 $(($h - 1)));
     do
         MoveCursor $x $((y+i))
         printf "%s" "┃"
     done
 
     # Draw Right
-    for i in $(seq 0 $(($h - 1)));
+    for i in $(seq 1 $(($h - 1)));
     do
         MoveCursor $xf $((y+i))
         printf "%s" "┃"
@@ -128,7 +144,7 @@ drawSection() { # x, y, w, h, title
     printf "%s" "$title"
     StyleReset
 
-    ChangeForeground 202
+    ChangeForeground $PRIMARY
     drawBorder $x $y $w $h
     StyleReset
 }
@@ -186,12 +202,12 @@ render_user_stats() {
     drawSection $((x+62)) $((y+13)) 28 10 "Top Editors"
     drawSectionText $((x+62)) $((y+13)) 28 4 "N/A"
 
-    ChangeForeground 220
+    ChangeForeground $SECONDARY
     tput bold
     drawSection $x $((y+24)) 90 2 "$(printf "Viewing stats for: %s! Press enter to refresh!" "$USERNAME")"
 
     # Draw tui border
-    ChangeForeground 202
+    ChangeForeground $PRIMARY
     # drawBorder 0 0 $COLS $ROWS
     drawBorder $((x-5)) $((y)) 100 28
     StyleReset
@@ -229,12 +245,12 @@ render_project_stats() {
         drawSectionText $x $((y+13)) 90 $((i+2)) "$(tput bold)$(echo "$languages" | jq -r ".[$i]")$(StyleReset)"
     done
 
-    ChangeForeground 220
+    ChangeForeground $SECONDARY
     tput bold
     drawSection $x $((y+24)) 90 2 "$(printf "Viewing project stats for: %s's %s! Press enter to refresh!" "$USERNAME" "$PROJECT")"
 
     # Draw tui border
-    ChangeForeground 202
+    ChangeForeground $PRIMARY
     # drawBorder 0 0 $COLS $ROWS
     drawBorder $((x-5)) $((y)) 100 28
     StyleReset
@@ -265,12 +281,12 @@ render_leaderboard() {
         drawSectionText $((x+46)) $((y+9)) 44 $((i+2)) "$(tput bold)$(echo "$entries_daily" | jq -r ".[$i].rank"). $(StyleReset)$(echo "$entries_daily" | jq -r ".[$i].user.username"): $(ConvertSeconds "$(echo "$entries_daily" | jq -r ".[$i].total_seconds")")"
     done
 
-    ChangeForeground 220
+    ChangeForeground $SECONDARY
     tput bold
     drawSection $x $((y+24)) 90 2 "$(printf "Viewing leaderboards!")"
 
     # Draw tui border
-    ChangeForeground 202
+    ChangeForeground $PRIMARY
     # drawBorder 0 0 $COLS $ROWS
     drawBorder $((x-5)) $((y)) 100 28
     StyleReset
@@ -312,18 +328,18 @@ setup() {
 fetchStats() {
     if [[ $PROJECT != "" ]]; then
         STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/project/$PROJECT")"
-    elif [[ $USERNAME != "" ]] then
+    elif [[ $USERNAME != "" ]]; then
         STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/users/$USERNAME/stats?features=languages%2Cprojects")"
     else
         STATS="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/leaderboard/weekly")"
         STATS2="$(curl -s -H "Accept: application/json" "https://hackatime.hackclub.com/api/v1/leaderboard/daily")"
     fi
-    if [[ "$(echo "$STATS" | jq ".error")" != "null" ]] then
+    if [[ "$(echo "$STATS" | jq ".error")" != "null" ]]; then
         STATS_VALID=0
         return
     fi
-    if [[ $STATS2 != "" ]] then
-        if [[ "$(echo "$STATS2" | jq ".error")" != "null" ]] then
+    if [[ $STATS2 != "" ]]; then
+        if [[ "$(echo "$STATS2" | jq ".error")" != "null" ]]; then
             STATS_VALID=0
             return
         fi
@@ -334,13 +350,14 @@ fetchStats() {
 load() {
     fetchStats
 
-    if [[ $STATS_VALID -eq 0 ]] then
+    if [[ $STATS_VALID -eq 0 ]]; then
         echo  "Error: Username, project, or leaderboard does not exist or set to private!"
         exit 1
     fi
 }
 
 main() {
+    LOAD_THEME "$(FIND_THEME)"
     USERNAME=$1
     PROJECT=$2
     load
