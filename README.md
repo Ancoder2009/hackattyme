@@ -1,5 +1,5 @@
 ![screenshot](docs/screenshot.png)
-Hackatime dashboard that runs in the terminal. Written in bash.
+## Hackatime dashboard that runs in the terminal. Written in bash.
 
 ```bash
 # Download and run
