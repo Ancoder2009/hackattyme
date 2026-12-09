@@ -177,7 +177,7 @@ render_user_stats() {
     drawSectionText $((x+22)) $((y+9)) 20 1 "$(echo "$STATS" | jq -r ".data.human_readable_daily_average")"
     
     drawSection $((x+44)) $((y+9)) 24 3 "Most Used Language"
-    drawSectionText $((x+44)) $((y+9)) 24 1 "$(echo "$STATS" | jq -r ".data.languages.[0].name")"
+    drawSectionText $((x+44)) $((y+9)) 24 1 "$(echo "$STATS" | jq -r ".data.languages[0].name")"
 
     drawSection $((x+70)) $((y+9)) 20 3 "Streak 🔥"
     drawSectionText $((x+70)) $((y+9)) 20 1 "$(echo "$STATS" | jq -r ".data.streak") days!"
